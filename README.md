@@ -117,6 +117,23 @@ Off by default.
 - If Rosetta is on but not installed on the Mac, Start asks `Rosetta isn’t installed on this Mac.` with `Install Rosetta…` / `Start Without Rosetta` / `Cancel`.
 - On a Mac without Rosetta support, the VM starts without it and the window shows `Rosetta isn’t available on this Mac, so “<Name>” starts without it.`
 
+## Known issues
+
+### A Linux VM can crash or freeze when the Mac runs low on memory
+
+When the Mac runs low on memory, a Linux VM can crash or freeze, even when it isn't writing much data: the guest's kernel crashes, programs in the guest may stop with "Illegal instruction" or a segmentation fault, or the whole VM stops responding (the window doesn't change and SSH doesn't connect, but Hako still shows the VM as running). Recent changes in the guest can be lost. It has been seen with Ubuntu 24.04 and Fedora 45 guests on macOS 26.6.2; files on the Mac weren't affected in testing.
+
+- Keep memory to spare: quit apps that use a lot of memory, give the VM less memory, or run fewer VMs at once. Activity Monitor › Memory shows the Memory Pressure graph.
+- Since 0.5.1, Hako warns you while a Linux VM runs and the Mac is low on memory: a banner in the VM window, a `warning:` line from `hako start --headless`, and `hostMemoryPressure` in `sandbox_info` and `vm_info` of `hako mcp`. The warning is best effort: it may not come before the VM freezes. It doesn't stop the VM; save your work and don't start long jobs until it goes away.
+- If the VM crashes or freezes, use `Force Stop` and start it again. Work in the guest that wasn't saved, and data written just before, may be lost.
+- With `hako mcp`: if `sandbox_info` or `vm_info` shows `guest` as `null` and `exec` keeps returning exit code 255 for about a minute, the guest has frozen. For a sandbox, use `checkpoint_restore` if it has a checkpoint, or `sandbox_destroy` and create a new one; for a virtual machine allowed with `--allow-vm`, Force Stop it in Hako.
+
+It looks like a problem in macOS's virtualization. Mitigations are planned for a later version.
+
+### `hako mcp --allow-vm`: Isolation hasn't been checked on a running VM
+
+`--allow-vm` gives an agent only VMs that are isolated with network access. Hako doesn't let you change `Isolation` in `Edit Settings…` while a VM runs, but this hasn't been checked on a real Mac yet. Before you allow a VM, stop it, turn on Isolation, then start it again. An agent can read, change and send out anything the guest's SSH user can: allow only VMs without real data, and take a snapshot first.
+
 ## Privacy
 
 - Update checks: Hako connects to `github.com` and GitHub's download host (`release-assets.githubusercontent.com`). Automatic checks run only if you allow them; otherwise only when you choose `Check for Updates…`. GitHub sees your IP address and the app's User-Agent, as with any download.
